@@ -1,0 +1,20 @@
+# Binaries & build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+dist/
+web/dist/
+web/node_modules/
+
+# SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Environment / IDE
+.env
+.DS_Store
+Thumbs.db
