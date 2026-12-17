@@ -141,10 +141,11 @@ type LinkData struct {
 
 // TopologyMeta provides summary metadata for the topology payload.
 type TopologyMeta struct {
-	MockMode    bool `json:"mock_mode"`
-	DeviceCount int  `json:"device_count"`
-	LinkCount   int  `json:"link_count"`
-	ScanRunning bool `json:"scan_running"`
+	MockMode       bool     `json:"mock_mode"`
+	DeviceCount    int      `json:"device_count"`
+	LinkCount      int      `json:"link_count"`
+	ScanRunning    bool     `json:"scan_running"`
+	SuggestedCIDRs []string `json:"suggested_cidrs,omitempty"`
 }
 
 // TopologyResponse is returned by GET /api/topology.

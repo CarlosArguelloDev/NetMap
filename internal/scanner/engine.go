@@ -118,16 +118,21 @@ func PingHost(ctx context.Context, ip string) (bool, float64) {
 }
 
 func icmpPing(ctx context.Context, ip string) bool {
-	pingCtx, cancel := context.WithTimeout(ctx, 600*time.Millisecond)
+	pingCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
 
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(pingCtx, "ping", "-n", "1", "-w", "400", ip)
+		cmd = exec.CommandContext(pingCtx, "ping", "-n", "1", "-w", "800", ip)
 	} else {
 		cmd = exec.CommandContext(pingCtx, "ping", "-c", "1", "-W", "1", ip)
 	}
-	return cmd.Run() == nil
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return false
+	}
+	// Windows ping.exe exits 0 on "Destination host unreachable" without any TTL= echo reply.
+	return strings.Contains(strings.ToUpper(string(out)), "TTL=")
 }
 
 func roundMs(ms float64) float64 {
@@ -157,7 +162,7 @@ func RunScan(ctx context.Context, store *db.Store, scan model.Scan, snmpCfg mode
 	}
 
 	// Stage 1: Concurrent host reachability sweep
-	const workers = 64
+	const workers = 32
 	jobs := make(chan string, len(hosts))
 	for _, ip := range hosts {
 		jobs <- ip

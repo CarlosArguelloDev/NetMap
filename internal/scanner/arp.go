@@ -182,3 +182,42 @@ func parseHexIPv4LE(hexStr string) string {
 	}
 	return ip.String()
 }
+
+// DetectLocalCIDRs returns non-loopback, non-link-local IPv4 interface CIDRs on the host.
+func DetectLocalCIDRs() []string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var cidrs []string
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, addr := range addrs {
+			ipNet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ipv4 := ipNet.IP.To4()
+			if ipv4 == nil || ipv4.IsLoopback() || ipv4.IsLinkLocalUnicast() {
+				continue
+			}
+			network := &net.IPNet{
+				IP:   ipv4.Mask(ipNet.Mask),
+				Mask: ipNet.Mask,
+			}
+			cidr := network.String()
+			if !seen[cidr] {
+				seen[cidr] = true
+				cidrs = append(cidrs, cidr)
+			}
+		}
+	}
+	return cidrs
+}

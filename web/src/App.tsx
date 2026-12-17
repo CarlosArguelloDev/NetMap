@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -40,6 +40,7 @@ function TopologyCanvas() {
   const [mockMode, setMockMode] = useState(false);
 
   const [cidrInput, setCidrInput] = useState("192.168.1.0/24");
+  const cidrTouchedRef = useRef(false);
   const [snmpConfig, setSnmpConfig] = useState<SNMPConfig>({
     enabled: true,
     version: "2c",
@@ -83,6 +84,9 @@ function TopologyCanvas() {
         setRawDevices(res.nodes.map((n) => n.data));
         setMockMode(res.meta.mock_mode);
         setScanRunning(res.meta.scan_running);
+        if (!cidrTouchedRef.current && res.meta.suggested_cidrs && res.meta.suggested_cidrs.length > 0) {
+          setCidrInput(res.meta.suggested_cidrs.join(", "));
+        }
 
         if (shouldFit && layouted.nodes.length > 0) {
           requestAnimationFrame(() => {
@@ -199,7 +203,10 @@ function TopologyCanvas() {
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-slate-50">
       <TopBar
         cidrInput={cidrInput}
-        onCidrChange={setCidrInput}
+        onCidrChange={(val) => {
+          cidrTouchedRef.current = true;
+          setCidrInput(val);
+        }}
         onStartScan={handleStartScan}
         scanRunning={scanRunning}
         scanProgress={scanProgress}

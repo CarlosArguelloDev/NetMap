@@ -82,6 +82,7 @@ export interface TopologyMeta {
   device_count: number;
   link_count: number;
   scan_running: boolean;
+  suggested_cidrs?: string[];
 }
 
 export interface TopologyResponse {

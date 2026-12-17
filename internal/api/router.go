@@ -199,14 +199,20 @@ func (s *Server) handleGetTopology(w http.ResponseWriter, _ *http.Request) {
 	running := s.scanRunning
 	s.scanMu.Unlock()
 
+	var suggested []string
+	if !s.mockMode {
+		suggested = scanner.DetectLocalCIDRs()
+	}
+
 	writeJSON(w, http.StatusOK, model.TopologyResponse{
 		Nodes: nodes,
 		Edges: edges,
 		Meta: model.TopologyMeta{
-			MockMode:    s.mockMode,
-			DeviceCount: len(nodes),
-			LinkCount:   len(edges),
-			ScanRunning: running,
+			MockMode:       s.mockMode,
+			DeviceCount:    len(nodes),
+			LinkCount:      len(edges),
+			ScanRunning:    running,
+			SuggestedCIDRs: suggested,
 		},
 	})
 }
