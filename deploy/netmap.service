@@ -1,0 +1,15 @@
+[Unit]
+Description=NetMap Network Discovery & L2/L3 Topology Mapper
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/netmap
+ExecStart=/opt/netmap/netmap --addr :8090 --db /opt/netmap/netmap.db
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

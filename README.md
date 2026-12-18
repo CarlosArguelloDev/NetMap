@@ -82,3 +82,25 @@ go test -v ./...
 # Build de producción del frontend
 cd web && npm run build
 ```
+
+---
+
+## Despliegue en Raspberry Pi (binario único)
+
+El backend soporta incrustar `web/dist` dentro del binario de Go usando `-tags embedweb`, de modo que no necesitas instalar Node.js en la Raspberry Pi:
+
+```bash
+# 1. Compilar el frontend
+cd web && npm install && npm run build && cd ..
+
+# 2. Compilar binario único para Linux ARM64 (Raspberry Pi OS 64-bit)
+#    (En 32-bit usar GOARCH=arm GOARM=7)
+GOOS=linux GOARCH=arm64 go build -tags embedweb -ldflags="-s -w" -o netmap ./cmd/server
+
+# 3. Copiar a la Raspberry Pi e iniciar
+scp netmap <usuario>@<ip-raspberry>:~/netmap/
+ssh <usuario>@<ip-raspberry> "chmod +x ~/netmap/netmap && ~/netmap/netmap --addr :8090 --db ~/netmap/netmap.db"
+```
+
+También se incluye una plantilla de servicio en [deploy/netmap.service](deploy/netmap.service) para ejecutarlo como demonio con `systemd`.
+
