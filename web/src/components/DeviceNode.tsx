@@ -51,6 +51,9 @@ export function DeviceNode({ data, selected }: NodeProps<AppNode>) {
   const title = data.hostname || data.sys_name || data.ip;
   const dotClass = STATUS_DOT[data.status] ?? STATUS_DOT.online;
   const iconBox = ICON_BOX[data.device_type] ?? ICON_BOX.unknown;
+  const octets = data.ip.split(".");
+  const subnetHint = octets.length === 4 ? `.${octets[2]}.0/24` : "";
+  const subtitle = data.vendor || (subnetHint ? `${data.device_type} · ${subnetHint}` : data.device_type);
 
   return (
     <div
@@ -92,7 +95,7 @@ export function DeviceNode({ data, selected }: NodeProps<AppNode>) {
           </div>
 
           <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-            <span className="truncate">{data.vendor || "Fabricante desconocido"}</span>
+            <span className="truncate">{subtitle}</span>
             {data.latency_ms > 0 && <span className="shrink-0 font-mono">{data.latency_ms}ms</span>}
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { Filter, Play, Radar, Search, Settings2 } from "lucide-react";
+import { Filter, Layers, Play, Radar, Search, Settings2 } from "lucide-react";
 import type { DeviceType, SNMPConfig, ScanProgressPayload } from "../types/topology";
 
 interface TopBarProps {
@@ -13,6 +13,9 @@ interface TopBarProps {
   onSearchChange: (val: string) => void;
   typeFilter: DeviceType | "all";
   onTypeFilterChange: (val: DeviceType | "all") => void;
+  subnetFilter: string;
+  subnetOptions: string[];
+  onSubnetFilterChange: (val: string) => void;
   mockMode: boolean;
 }
 
@@ -39,6 +42,9 @@ export function TopBar({
   onSearchChange,
   typeFilter,
   onTypeFilterChange,
+  subnetFilter,
+  subnetOptions,
+  onSubnetFilterChange,
   mockMode,
 }: TopBarProps) {
   const pct =
@@ -143,6 +149,25 @@ export function TopBar({
             ))}
           </select>
         </div>
+
+        {subnetOptions.length > 0 && (
+          <div className="relative flex items-center">
+            <Layers className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <select
+              value={subnetFilter}
+              onChange={(e) => onSubnetFilterChange(e.target.value)}
+              aria-label="Filtrar por subred o VLAN"
+              className="rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-7 font-mono text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="all">Todas las VLANs</option>
+              {subnetOptions.map((sn) => (
+                <option key={sn} value={sn}>
+                  {sn}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
     </header>
   );

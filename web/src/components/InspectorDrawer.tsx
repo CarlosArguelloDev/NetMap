@@ -17,6 +17,7 @@ const PORT_SERVICES: Record<number, string> = {
   161: "SNMP",
   443: "HTTPS",
   445: "SMB",
+  554: "RTSP",
   3389: "RDP",
   8080: "HTTP-Alt",
   9100: "JetDirect",
@@ -153,12 +154,12 @@ export function InspectorDrawer({
               )}
             </section>
 
-            {/* SNMP System Description */}
-            {dev.snmp_enabled && (
+            {/* System / HTTP Banner / SNMP Description */}
+            {(dev.sys_descr || dev.sys_object_id) && (
               <section>
                 <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <Cpu className="h-3.5 w-3.5" />
-                  Sistema SNMP
+                  {dev.snmp_enabled ? "Sistema SNMP" : "Servicio / Banner"}
                 </h3>
                 <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3">
                   {dev.sys_descr && <p className="text-[11px] leading-relaxed text-slate-700">{dev.sys_descr}</p>}

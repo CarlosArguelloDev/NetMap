@@ -58,6 +58,7 @@ function TopologyCanvas() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<DeviceType | "all">("all");
+  const [subnetFilter, setSubnetFilter] = useState<string>("all");
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
 
   const loadTopology = useCallback(
@@ -141,11 +142,25 @@ function TopologyCanvas() {
     return unsubscribe;
   }, [loadTopology]);
 
-  // Apply search & type filter dimming non-matching nodes cleanly without losing graph context
+  const subnetOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of rawDevices) {
+      const parts = d.ip.split(".");
+      if (parts.length === 4) {
+        set.add(`${parts[0]}.${parts[1]}.${parts[2]}.0/24`);
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [rawDevices]);
+
+  // Apply search, type, and subnet/VLAN filter dimming non-matching nodes cleanly without losing graph context
   const filteredNodes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return nodes.map((node) => {
       const d = node.data;
+      const parts = d.ip.split(".");
+      const nodeSubnet = parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}.0/24` : "";
+      const matchesSubnet = subnetFilter === "all" || nodeSubnet === subnetFilter;
       const matchesType = typeFilter === "all" || d.device_type === typeFilter;
       const matchesQuery =
         q === "" ||
@@ -157,11 +172,11 @@ function TopologyCanvas() {
         ...node,
         data: {
           ...d,
-          dimmed: !(matchesType && matchesQuery),
+          dimmed: !(matchesSubnet && matchesType && matchesQuery),
         },
       };
     });
-  }, [nodes, searchQuery, typeFilter]);
+  }, [nodes, searchQuery, subnetFilter, typeFilter]);
 
   const devicesById = useMemo(() => {
     const map: Record<string, Device> = {};
@@ -216,6 +231,9 @@ function TopologyCanvas() {
         onSearchChange={setSearchQuery}
         typeFilter={typeFilter}
         onTypeFilterChange={setTypeFilter}
+        subnetFilter={subnetFilter}
+        subnetOptions={subnetOptions}
+        onSubnetFilterChange={setSubnetFilter}
         mockMode={mockMode}
       />
 
