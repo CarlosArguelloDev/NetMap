@@ -7,6 +7,7 @@ import type {
   TopologyResponse,
 } from "../types/topology";
 
+/** Executes a fetch request and throws a parsed API error message on non-2xx responses. */
 async function requestJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (!res.ok) {
@@ -22,18 +23,22 @@ async function requestJSON<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Fetches the current topology graph (nodes, edges, and metadata) from GET /api/topology. */
 export function fetchTopology(): Promise<TopologyResponse> {
   return requestJSON<TopologyResponse>("/api/topology");
 }
 
+/** Fetches full device details, SNMP tables, and connected links from GET /api/devices/:id. */
 export function fetchDeviceDetail(id: string): Promise<DeviceDetailResponse> {
   return requestJSON<DeviceDetailResponse>(`/api/devices/${encodeURIComponent(id)}`);
 }
 
+/** Fetches the latest discovery scan record from GET /api/scans/latest. */
 export function fetchLatestScan(): Promise<Scan | null> {
   return requestJSON<Scan | null>("/api/scans/latest");
 }
 
+/** Starts an asynchronous discovery scan for the given CIDRs and optional SNMP config via POST /api/scans. */
 export function startScan(cidrs: string[], snmp: SNMPConfig): Promise<Scan> {
   return requestJSON<Scan>("/api/scans", {
     method: "POST",
@@ -42,12 +47,14 @@ export function startScan(cidrs: string[], snmp: SNMPConfig): Promise<Scan> {
   });
 }
 
+/** Clears all discovered devices and links from the backend database via DELETE /api/topology. */
 export async function clearTopology(): Promise<void> {
   await requestJSON<{ status: string }>("/api/topology", {
     method: "DELETE",
   });
 }
 
+/** Callbacks invoked for each Server-Sent Event emitted by GET /api/events. */
 export interface SSEHandlers {
   onScanStarted?: (scan: Scan) => void;
   onScanProgress?: (progress: ScanProgressPayload) => void;
@@ -57,6 +64,7 @@ export interface SSEHandlers {
   onScanFailed?: (scan: Scan) => void;
 }
 
+/** Opens an EventSource subscription to /api/events and returns an unsubscribe cleanup function. */
 export function subscribeEvents(handlers: SSEHandlers): () => void {
   const es = new EventSource("/api/events");
 

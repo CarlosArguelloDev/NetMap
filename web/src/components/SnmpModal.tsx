@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
 import type { SNMPConfig } from "../types/topology";
 
+/** Props for the optional SNMPv2c/v3 credentials modal dialog. */
 interface SnmpModalProps {
   open: boolean;
   config: SNMPConfig;
@@ -9,6 +10,7 @@ interface SnmpModalProps {
   onSave: (cfg: SNMPConfig) => void;
 }
 
+/** Modal dialog for configuring optional read-only SNMPv2c or SNMPv3 discovery credentials. */
 export function SnmpModal({ open, config, onClose, onSave }: SnmpModalProps) {
   const [draft, setDraft] = useState<SNMPConfig>(config);
 

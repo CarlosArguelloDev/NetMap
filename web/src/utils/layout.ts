@@ -2,12 +2,15 @@ import dagre from "@dagrejs/dagre";
 import type { Edge, Node } from "@xyflow/react";
 import type { Device, LinkData } from "../types/topology";
 
+/** Device payload extended with UI-only filter dimming state. */
 export interface DeviceNodeData extends Device {
   dimmed?: boolean;
   [key: string]: unknown;
 }
 
+/** Typed React Flow node representing a discovered network device. */
 export type AppNode = Node<DeviceNodeData, "device">;
+/** Typed React Flow edge representing an L2 or L3 topology link. */
 export type AppEdge = Edge<LinkData, "topology">;
 
 const NODE_WIDTH = 228;
@@ -24,6 +27,7 @@ const RANK_PRIORITY: Record<string, number> = {
   unknown: 3,
 };
 
+/** Orders nodes deterministically by infrastructure tier first and numeric IPv4 address second. */
 function compareNodes(a: AppNode, b: AppNode): number {
   const ra = RANK_PRIORITY[a.data.device_type] ?? 3;
   const rb = RANK_PRIORITY[b.data.device_type] ?? 3;
@@ -31,6 +35,7 @@ function compareNodes(a: AppNode, b: AppNode): number {
   return a.data.ip.localeCompare(b.data.ip, undefined, { numeric: true });
 }
 
+/** Computes a hierarchical top-down Dagre layout, packing large leaf fan-outs into compact multi-row grids. */
 export function applyDagreLayout(nodes: AppNode[], edges: AppEdge[]): { nodes: AppNode[]; edges: AppEdge[] } {
   if (nodes.length === 0) {
     return { nodes, edges };

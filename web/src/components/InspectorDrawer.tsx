@@ -3,6 +3,7 @@ import { Activity, Cpu, Link2, Network, Server, X } from "lucide-react";
 import { fetchDeviceDetail } from "../api/client";
 import type { Device, DeviceDetailResponse, DeviceStatus } from "../types/topology";
 
+/** Props for the right-hand device details inspector slide-over drawer. */
 interface InspectorDrawerProps {
   deviceId: string | null;
   devicesById: Record<string, Device>;
@@ -29,6 +30,7 @@ const STATUS_BADGE: Record<DeviceStatus, string> = {
   offline: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
+/** Right-hand drawer displaying device hardware/IP info, open ports, SNMP tables, and topology links. */
 export function InspectorDrawer({
   deviceId,
   devicesById,

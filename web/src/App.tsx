@@ -31,6 +31,7 @@ import { applyDagreLayout, type AppEdge, type AppNode } from "./utils/layout";
 const nodeTypes = { device: DeviceNode };
 const edgeTypes = { topology: TopologyEdge };
 
+/** Main interactive topology workspace managing React Flow state, SSE events, filters, and inspector drawer. */
 function TopologyCanvas() {
   const { fitView } = useReactFlow();
 
@@ -385,6 +386,7 @@ function TopologyCanvas() {
   );
 }
 
+/** Root NetMap application wrapped in ReactFlowProvider. */
 export default function App() {
   return (
     <ReactFlowProvider>

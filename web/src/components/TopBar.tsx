@@ -1,6 +1,7 @@
 import { Filter, Layers, Play, Radar, Search, Settings2 } from "lucide-react";
 import type { DeviceType, SNMPConfig, ScanProgressPayload } from "../types/topology";
 
+/** Props for the top navigation, scan trigger, search, and filter toolbar. */
 interface TopBarProps {
   cidrInput: string;
   onCidrChange: (val: string) => void;
@@ -30,6 +31,7 @@ const DEVICE_TYPE_OPTIONS: { value: DeviceType | "all"; label: string }[] = [
   { value: "unknown", label: "Otros" },
 ];
 
+/** Top toolbar providing CIDR scan input, SNMP config trigger, search box, and type/VLAN filters. */
 export function TopBar({
   cidrInput,
   onCidrChange,

@@ -6,6 +6,7 @@ import {
 } from "@xyflow/react";
 import type { AppEdge } from "../utils/layout";
 
+/** Custom smooth-step React Flow edge rendering L2/L3 link styling and LLDP/MAC port badges. */
 export function TopologyEdge({
   id,
   sourceX,

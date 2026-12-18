@@ -11,6 +11,7 @@ import {
 import type { AppNode } from "../utils/layout";
 import type { DeviceStatus, DeviceType } from "../types/topology";
 
+/** Renders a Lucide icon matching the inferred device category. */
 function DeviceIcon({ type }: { type: DeviceType }) {
   const cls = "h-4 w-4";
   switch (type) {
@@ -47,6 +48,7 @@ const ICON_BOX: Record<DeviceType, string> = {
   unknown: "bg-slate-50 text-slate-500 border-slate-200",
 };
 
+/** Custom React Flow node card displaying device icon, hostname/IP, status dot, vendor, and latency. */
 export function DeviceNode({ data, selected }: NodeProps<AppNode>) {
   const title = data.hostname || data.sys_name || data.ip;
   const dotClass = STATUS_DOT[data.status] ?? STATUS_DOT.online;
