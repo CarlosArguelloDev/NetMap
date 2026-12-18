@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -28,8 +30,8 @@ type Server struct {
 	scanRunning bool
 }
 
-// NewRouter constructs the chi HTTP router for all REST and SSE endpoints.
-func NewRouter(store *db.Store, broker *Broker, mockMode bool) http.Handler {
+// NewRouter constructs the chi HTTP router for all REST, SSE, and optional SPA static endpoints.
+func NewRouter(store *db.Store, broker *Broker, mockMode bool, staticFS ...fs.FS) http.Handler {
 	s := &Server{
 		store:    store,
 		broker:   broker,
@@ -47,7 +49,39 @@ func NewRouter(store *db.Store, broker *Broker, mockMode bool) http.Handler {
 	r.Get("/api/devices/{id}", s.handleGetDevice)
 	r.Get("/api/events", broker.ServeHTTP)
 
+	if len(staticFS) > 0 && staticFS[0] != nil {
+		spa := newSPAHandler(staticFS[0])
+		r.NotFound(spa.ServeHTTP)
+	}
+
 	return r
+}
+
+func newSPAHandler(assets fs.FS) http.Handler {
+	fileServer := http.FileServer(http.FS(assets))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			writeError(w, http.StatusNotFound, "endpoint not found")
+			return
+		}
+
+		cleanPath := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if cleanPath != "" && cleanPath != "." {
+			if info, err := fs.Stat(assets, cleanPath); err == nil && !info.IsDir() {
+				fileServer.ServeHTTP(w, r)
+				return
+			}
+		}
+
+		indexBytes, err := fs.ReadFile(assets, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(indexBytes)
+	})
 }
 
 func corsMiddleware(next http.Handler) http.Handler {

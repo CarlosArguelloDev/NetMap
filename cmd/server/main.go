@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -13,12 +14,14 @@ import (
 	"netmap/internal/api"
 	"netmap/internal/db"
 	"netmap/internal/scanner"
+	"netmap/web"
 )
 
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	dbPath := flag.String("db", "netmap.db", "SQLite database file path")
 	mockMode := flag.Bool("mock", false, "Run with simulated network topology and mock scans")
+	staticDir := flag.String("static", "", "Optional directory path to serve frontend static files from")
 	flag.Parse()
 
 	store, err := db.Open(*dbPath)
@@ -34,8 +37,17 @@ func main() {
 		log.Printf("mock mode enabled: seeded sample topology in %s", *dbPath)
 	}
 
+	var frontendFS fs.FS
+	if *staticDir != "" {
+		frontendFS = os.DirFS(*staticDir)
+		log.Printf("serving frontend assets from directory: %s", *staticDir)
+	} else if embeddedFS, err := web.DistFS(); err == nil && embeddedFS != nil {
+		frontendFS = embeddedFS
+		log.Printf("serving embedded frontend assets")
+	}
+
 	broker := api.NewBroker()
-	router := api.NewRouter(store, broker, *mockMode)
+	router := api.NewRouter(store, broker, *mockMode, frontendFS)
 
 	srv := &http.Server{
 		Addr:              *addr,

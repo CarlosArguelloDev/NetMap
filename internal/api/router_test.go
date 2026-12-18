@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"netmap/internal/db"
@@ -101,4 +103,51 @@ func TestStartMockScan(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatalf("mock scan did not complete within 5s")
+}
+
+func TestSPAStaticServing(t *testing.T) {
+	store, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	defer store.Close()
+
+	staticFS := fstest.MapFS{
+		"index.html":    {Data: []byte("<!doctype html><html><body>NetMap SPA</body></html>")},
+		"assets/app.js": {Data: []byte("console.log('netmap');")},
+	}
+
+	handler := NewRouter(store, NewBroker(), false, staticFS)
+
+	// Root returns index.html
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "NetMap SPA") {
+		t.Fatalf("expected SPA index on /, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// Static asset returns asset content
+	req = httptest.NewRequest(http.MethodGet, "/assets/app.js", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "console.log('netmap')") {
+		t.Fatalf("expected asset on /assets/app.js, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// Unknown /api path still returns JSON 404 instead of index.html
+	req = httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on unknown /api route, got %d", rec.Code)
+	}
+
+	// Existing API route still works
+	req = httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /api/health, got %d", rec.Code)
+	}
 }
