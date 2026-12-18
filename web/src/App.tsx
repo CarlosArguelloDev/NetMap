@@ -11,9 +11,9 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Trash2 } from "lucide-react";
 
-import { fetchTopology, startScan, subscribeEvents } from "./api/client";
+import { clearTopology, fetchTopology, startScan, subscribeEvents } from "./api/client";
 import { DeviceNode } from "./components/DeviceNode";
 import { InspectorDrawer } from "./components/InspectorDrawer";
 import { SnmpModal } from "./components/SnmpModal";
@@ -54,6 +54,7 @@ function TopologyCanvas() {
 
   const [scanRunning, setScanRunning] = useState(false);
   const [scanProgress, setScanProgress] = useState<ScanProgressPayload | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,9 +91,9 @@ function TopologyCanvas() {
         }
 
         if (shouldFit && layouted.nodes.length > 0) {
-          requestAnimationFrame(() => {
-            void fitView({ padding: 0.18, duration: 250 });
-          });
+          setTimeout(() => {
+            void fitView({ padding: 0.14, duration: 250 });
+          }, 60);
         }
       } catch (err: unknown) {
         setErrorBanner(err instanceof Error ? err.message : "No se pudo cargar la topología");
@@ -111,6 +112,7 @@ function TopologyCanvas() {
       onScanStarted: (scan) => {
         setScanRunning(true);
         setErrorBanner(null);
+        setStatusBanner(null);
         setScanProgress({
           scan_id: scan.id,
           scanned_hosts: 0,
@@ -128,9 +130,12 @@ function TopologyCanvas() {
       onTopologyUpdated: () => {
         void loadTopology(true);
       },
-      onScanCompleted: () => {
+      onScanCompleted: (scan) => {
         setScanRunning(false);
         setScanProgress(null);
+        setStatusBanner(
+          `Escaneo completado (${scan.cidrs.join(", ")}): ${scan.discovered_count} equipos respondieron en el rango.`
+        );
         void loadTopology(true);
       },
       onScanFailed: (scan) => {
@@ -209,9 +214,25 @@ function TopologyCanvas() {
     const layouted = applyDagreLayout(nodes, edges);
     setNodes(layouted.nodes);
     setEdges(layouted.edges);
-    requestAnimationFrame(() => {
-      void fitView({ padding: 0.18, duration: 300 });
-    });
+    setTimeout(() => {
+      void fitView({ padding: 0.14, duration: 300 });
+    }, 60);
+  };
+
+  const handleClearTopology = async () => {
+    if (scanRunning) return;
+    if (!window.confirm("¿Vaciar todos los dispositivos y enlaces descubiertos del mapa?")) {
+      return;
+    }
+    try {
+      setErrorBanner(null);
+      setStatusBanner(null);
+      setSelectedDeviceId(null);
+      await clearTopology();
+      await loadTopology(true);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : "No se pudo limpiar la topología");
+    }
   };
 
   return (
@@ -236,6 +257,19 @@ function TopologyCanvas() {
         onSubnetFilterChange={setSubnetFilter}
         mockMode={mockMode}
       />
+
+      {statusBanner && (
+        <div className="flex items-center justify-between border-b border-emerald-200 bg-emerald-50 px-4 py-1.5 text-xs text-emerald-800">
+          <span>{statusBanner}</span>
+          <button
+            type="button"
+            onClick={() => setStatusBanner(null)}
+            className="font-medium underline hover:text-emerald-950"
+          >
+            Ocultar
+          </button>
+        </div>
+      )}
 
       {errorBanner && (
         <div className="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
@@ -262,7 +296,7 @@ function TopologyCanvas() {
             nodeTypes={nodeTypes}
             edgeTypes={edgeTypes}
             fitView
-            minZoom={0.25}
+            minZoom={0.08}
             maxZoom={1.8}
             proOptions={{ hideAttribution: true }}
           >
@@ -290,6 +324,19 @@ function TopologyCanvas() {
               <LayoutGrid className="h-3.5 w-3.5 text-slate-500" />
               <span>Auto-layout</span>
             </button>
+
+            {rawDevices.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearTopology}
+                disabled={scanRunning}
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-xs backdrop-blur-xs transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                title="Limpiar nodos y enlaces del mapa"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Limpiar</span>
+              </button>
+            )}
 
             <div className="pointer-events-auto flex items-center gap-3 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-600 shadow-xs backdrop-blur-xs">
               <span>

@@ -42,6 +42,12 @@ export function startScan(cidrs: string[], snmp: SNMPConfig): Promise<Scan> {
   });
 }
 
+export async function clearTopology(): Promise<void> {
+  await requestJSON<{ status: string }>("/api/topology", {
+    method: "DELETE",
+  });
+}
+
 export interface SSEHandlers {
   onScanStarted?: (scan: Scan) => void;
   onScanProgress?: (progress: ScanProgressPayload) => void;
