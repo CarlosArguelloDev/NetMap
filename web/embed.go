@@ -1,5 +1,6 @@
 //go:build embedweb
 
+// Package web exposes the compiled frontend static assets for single-binary builds.
 package web
 
 import (

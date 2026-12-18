@@ -254,6 +254,7 @@ func InferDeviceType(ip, gatewayIP, vendor, hostname, sysDescr string, openPorts
 	return model.DeviceUnknown
 }
 
+// containsAny reports whether s contains at least one of the provided substrings.
 func containsAny(s string, subs ...string) bool {
 	for _, sub := range subs {
 		if strings.Contains(s, sub) {

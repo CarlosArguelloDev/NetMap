@@ -1,3 +1,4 @@
+// Command server runs the NetMap HTTP/SSE API, discovery engine, and optional embedded web UI.
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"netmap/web"
 )
 
+// main parses CLI flags, initializes SQLite storage, seeds mock data if enabled, and serves HTTP until shutdown.
 func main() {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	dbPath := flag.String("db", "netmap.db", "SQLite database file path")

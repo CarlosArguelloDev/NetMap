@@ -1,3 +1,4 @@
+// Package db provides SQLite persistence for scans, discovered devices, and topology links.
 package db
 
 import (
@@ -47,6 +48,7 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// migrate creates the scans, devices, and links tables if they do not already exist.
 func (s *Store) migrate() error {
 	const schema = `
 CREATE TABLE IF NOT EXISTS scans (
@@ -367,10 +369,12 @@ func (s *Store) ClearTopology() error {
 	return tx.Commit()
 }
 
+// rowScanner abstracts *sql.Row and *sql.Rows for shared device row decoding.
 type rowScanner interface {
 	Scan(dest ...any) error
 }
 
+// scanDeviceRow decodes a database row and unmarshals JSON-encoded ports, interfaces, and neighbors.
 func scanDeviceRow(r rowScanner) (model.Device, error) {
 	var (
 		dev           model.Device
@@ -406,6 +410,7 @@ func scanDeviceRow(r rowScanner) (model.Device, error) {
 	return dev, nil
 }
 
+// boolToInt converts a Go boolean to a SQLite integer flag (1 or 0).
 func boolToInt(b bool) int {
 	if b {
 		return 1

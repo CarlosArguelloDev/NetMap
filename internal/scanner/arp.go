@@ -84,6 +84,7 @@ func ParseARPOutput(output string) map[string]string {
 	return result
 }
 
+// padColonMAC zero-pads single-digit hex octets produced by BSD/macOS arp output (e.g. 0:1a -> 00:1a).
 func padColonMAC(mac string) string {
 	parts := strings.Split(mac, ":")
 	if len(parts) != 6 {
@@ -97,6 +98,7 @@ func padColonMAC(mac string) string {
 	return strings.Join(parts, ":")
 }
 
+// validUnicastMAC normalizes raw and rejects empty, zeroed, or broadcast MAC addresses.
 func validUnicastMAC(raw string) string {
 	norm := NormalizeMAC(raw)
 	if norm == "" || norm == "FF:FF:FF:FF:FF:FF" || norm == "00:00:00:00:00:00" {
@@ -153,6 +155,7 @@ func DetectDefaultGateway() string {
 	return ""
 }
 
+// parseHexIPv4LE decodes an 8-char little-endian hex IPv4 address from /proc/net/route.
 func parseHexIPv4LE(hexStr string) string {
 	if len(hexStr) != 8 {
 		return ""

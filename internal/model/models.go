@@ -1,3 +1,4 @@
+// Package model defines domain entities and API/SSE DTOs shared across NetMap.
 package model
 
 import "time"

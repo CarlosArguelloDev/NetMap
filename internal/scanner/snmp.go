@@ -382,6 +382,7 @@ func QuerySNMP(ctx context.Context, ip string, cfg model.SNMPConfig) (*SNMPResul
 	return res, nil
 }
 
+// buildGoSNMP configures a gosnmp.GoSNMP client for SNMPv2c or SNMPv3 USM credentials.
 func buildGoSNMP(ctx context.Context, ip string, cfg model.SNMPConfig) *gosnmp.GoSNMP {
 	port := cfg.Port
 	if port == 0 {
@@ -445,6 +446,7 @@ func buildGoSNMP(ctx context.Context, ip string, cfg model.SNMPConfig) *gosnmp.G
 	return client
 }
 
+// walkTable performs an SNMP GETBULK walk rooted at rootOID, invoking fn for each variable binding.
 func walkTable(client *gosnmp.GoSNMP, rootOID string, fn func(gosnmp.SnmpPDU)) error {
 	return client.BulkWalk(rootOID, func(pdu gosnmp.SnmpPDU) error {
 		fn(pdu)
@@ -452,6 +454,7 @@ func walkTable(client *gosnmp.GoSNMP, rootOID string, fn func(gosnmp.SnmpPDU)) e
 	})
 }
 
+// pduString converts an SNMP PDU value into a trimmed string representation.
 func pduString(pdu gosnmp.SnmpPDU) string {
 	switch v := pdu.Value.(type) {
 	case []byte:
@@ -466,6 +469,7 @@ func pduString(pdu gosnmp.SnmpPDU) string {
 	}
 }
 
+// lastOIDInt parses the final numeric arc of a dotted OID string.
 func lastOIDInt(oid string) (int, bool) {
 	parts := strings.Split(strings.TrimPrefix(oid, "."), ".")
 	if len(parts) == 0 {
@@ -475,6 +479,7 @@ func lastOIDInt(oid string) (int, bool) {
 	return n, err == nil
 }
 
+// macFromOIDSuffix extracts a normalized MAC address from the last 6 decimal octets of an OID suffix.
 func macFromOIDSuffix(suffix string) string {
 	parts := strings.Split(suffix, ".")
 	if len(parts) < 6 {

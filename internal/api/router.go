@@ -1,3 +1,4 @@
+// Package api implements the REST HTTP router and SSE event broker for NetMap.
 package api
 
 import (
@@ -58,6 +59,7 @@ func NewRouter(store *db.Store, broker *Broker, mockMode bool, staticFS ...fs.FS
 	return r
 }
 
+// newSPAHandler serves static frontend assets from assets and falls back to index.html for SPA routes.
 func newSPAHandler(assets fs.FS) http.Handler {
 	fileServer := http.FileServer(http.FS(assets))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,6 +87,7 @@ func newSPAHandler(assets fs.FS) http.Handler {
 	})
 }
 
+// corsMiddleware sets permissive CORS headers for local Vite development and API consumers.
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -98,6 +101,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// handleHealth reports server readiness, mock mode status, and whether a scan is active.
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	s.scanMu.Lock()
 	running := s.scanRunning
@@ -110,6 +114,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+// handleStartScan validates CIDR/SNMP inputs and launches an asynchronous discovery job.
 func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 	var req model.ScanRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -174,12 +179,14 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, scan)
 }
 
+// setScanRunning safely updates the active scan flag under scanMu.
 func (s *Server) setScanRunning(v bool) {
 	s.scanMu.Lock()
 	s.scanRunning = v
 	s.scanMu.Unlock()
 }
 
+// handleLatestScan returns the most recent scan record or null when no scans exist.
 func (s *Server) handleLatestScan(w http.ResponseWriter, _ *http.Request) {
 	scan, err := s.store.GetLatestScan()
 	if errors.Is(err, db.ErrNotFound) {
@@ -193,6 +200,7 @@ func (s *Server) handleLatestScan(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, scan)
 }
 
+// handleGetTopology returns all discovered devices and links formatted for React Flow.
 func (s *Server) handleGetTopology(w http.ResponseWriter, _ *http.Request) {
 	devices, err := s.store.ListDevices()
 	if err != nil {
@@ -252,6 +260,7 @@ func (s *Server) handleGetTopology(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
+// handleGetDevice returns full device details, SNMP interfaces/neighbors, and connected links by ID.
 func (s *Server) handleGetDevice(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	dev, err := s.store.GetDevice(id)
@@ -276,6 +285,7 @@ func (s *Server) handleGetDevice(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleClearTopology deletes all stored devices and links when no scan is running.
 func (s *Server) handleClearTopology(w http.ResponseWriter, _ *http.Request) {
 	s.scanMu.Lock()
 	running := s.scanRunning
@@ -296,12 +306,14 @@ func (s *Server) handleClearTopology(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
 }
 
+// writeJSON serializes payload as JSON with the specified HTTP status code.
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
+// writeError writes a standardized JSON error payload with the given HTTP status code.
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }

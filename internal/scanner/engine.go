@@ -1,3 +1,5 @@
+// Package scanner implements two-tier network discovery (ICMP/TCP, ARP/OUI, DNS/NetBIOS/mDNS,
+// HTTP/RTSP fingerprinting, and optional SNMPv2c/v3 L2 mapping) plus a mock mode simulator.
 package scanner
 
 import (
@@ -117,6 +119,7 @@ func PingHost(ctx context.Context, ip string) (bool, float64) {
 	return false, 0
 }
 
+// icmpPing runs a single OS ICMP echo request and verifies an actual TTL= reply line.
 func icmpPing(ctx context.Context, ip string) bool {
 	pingCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
@@ -135,6 +138,7 @@ func icmpPing(ctx context.Context, ip string) bool {
 	return strings.Contains(strings.ToUpper(string(out)), "TTL=")
 }
 
+// roundMs rounds latency in milliseconds to one decimal place.
 func roundMs(ms float64) float64 {
 	return float64(int(ms*10+0.5)) / 10.0
 }
@@ -361,6 +365,7 @@ func RunScan(ctx context.Context, store *db.Store, scan model.Scan, snmpCfg mode
 	}
 }
 
+// failScan marks scan as failed in SQLite and emits a scan_failed SSE event.
 func failScan(store *db.Store, scan model.Scan, msg string, emit EmitFunc) {
 	finished := time.Now().UTC()
 	scan.Status = "failed"
@@ -589,6 +594,7 @@ func BuildTopologyLinks(devices []model.Device, snmpResults map[string]*SNMPResu
 	return links
 }
 
+// subnet24 returns the canonical /24 CIDR string containing ip (or empty string if not IPv4).
 func subnet24(ip string) string {
 	parsed := net.ParseIP(ip).To4()
 	if parsed == nil {
@@ -597,6 +603,7 @@ func subnet24(ip string) string {
 	return fmt.Sprintf("%d.%d.%d.0/24", parsed[0], parsed[1], parsed[2])
 }
 
+// deviceIDFromIP builds a deterministic device primary key from an IPv4 address.
 func deviceIDFromIP(ip string) string {
 	return "dev-" + strings.ReplaceAll(ip, ".", "-")
 }

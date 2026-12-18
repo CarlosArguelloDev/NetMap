@@ -23,6 +23,7 @@ func ResolveHostname(ctx context.Context, ip string) string {
 	return ""
 }
 
+// lookupReverseDNS resolves an IP address via PTR lookup using the OS DNS resolver.
 func lookupReverseDNS(ctx context.Context, ip string) string {
 	lookupCtx, cancel := context.WithTimeout(ctx, 400*time.Millisecond)
 	defer cancel()
@@ -154,6 +155,7 @@ func lookupMDNS(ctx context.Context, ip string) string {
 	return cleanHostname(name)
 }
 
+// buildDNSPTRQuery encodes a standard DNS PTR query packet (ID=0) for unicast mDNS probing.
 func buildDNSPTRQuery(qname string) []byte {
 	pkt := []byte{
 		0x00, 0x00, // ID = 0 for mDNS
@@ -169,6 +171,7 @@ func buildDNSPTRQuery(qname string) []byte {
 	return pkt
 }
 
+// skipDNSName advances pos past an uncompressed or pointer-compressed DNS domain name.
 func skipDNSName(msg []byte, pos int) int {
 	for pos < len(msg) {
 		l := int(msg[pos])
@@ -183,6 +186,7 @@ func skipDNSName(msg []byte, pos int) int {
 	return -1
 }
 
+// readDNSName decodes a DNS domain name starting at pos, following RFC 1035 compression pointers.
 func readDNSName(msg []byte, pos int) string {
 	var labels []string
 	visited := 0
@@ -210,6 +214,7 @@ func readDNSName(msg []byte, pos int) string {
 	return strings.Join(labels, ".")
 }
 
+// cleanHostname trims trailing dots and .local suffixes from resolved hostnames.
 func cleanHostname(name string) string {
 	name = strings.TrimSpace(strings.TrimSuffix(name, "."))
 	name = strings.TrimSuffix(name, ".local")
