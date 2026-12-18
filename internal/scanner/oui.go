@@ -157,6 +157,8 @@ var ouiTable = map[string]string{
 	"A41437": "Hikvision",
 	"BCAD28": "Hikvision",
 	"C056E3": "Hikvision",
+	"98F112": "Hikvision",
+	"807C62": "Hikvision",
 	"14A78B": "Dahua",
 	"3CE36B": "Dahua",
 	"9002A9": "Dahua",

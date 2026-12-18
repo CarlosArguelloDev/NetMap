@@ -151,3 +151,25 @@ func TestSPAStaticServing(t *testing.T) {
 		t.Fatalf("expected 200 on /api/health, got %d", rec.Code)
 	}
 }
+
+func TestClearTopologyEndpoint(t *testing.T) {
+	_, handler := setupTestServer(t, true)
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/topology", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on DELETE /api/topology, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/topology", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	var topo model.TopologyResponse
+	if err := json.NewDecoder(rec.Body).Decode(&topo); err != nil {
+		t.Fatalf("decode topology: %v", err)
+	}
+	if len(topo.Nodes) != 0 || len(topo.Edges) != 0 {
+		t.Fatalf("expected empty topology after clear, got %d nodes, %d edges", len(topo.Nodes), len(topo.Edges))
+	}
+}

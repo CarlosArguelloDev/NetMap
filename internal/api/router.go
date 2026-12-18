@@ -46,6 +46,7 @@ func NewRouter(store *db.Store, broker *Broker, mockMode bool, staticFS ...fs.FS
 	r.Post("/api/scans", s.handleStartScan)
 	r.Get("/api/scans/latest", s.handleLatestScan)
 	r.Get("/api/topology", s.handleGetTopology)
+	r.Delete("/api/topology", s.handleClearTopology)
 	r.Get("/api/devices/{id}", s.handleGetDevice)
 	r.Get("/api/events", broker.ServeHTTP)
 
@@ -87,7 +88,7 @@ func newSPAHandler(assets fs.FS) http.Handler {
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -273,6 +274,26 @@ func (s *Server) handleGetDevice(w http.ResponseWriter, r *http.Request) {
 		Device: dev,
 		Links:  links,
 	})
+}
+
+func (s *Server) handleClearTopology(w http.ResponseWriter, _ *http.Request) {
+	s.scanMu.Lock()
+	running := s.scanRunning
+	s.scanMu.Unlock()
+	if running {
+		writeError(w, http.StatusConflict, "cannot clear topology while a scan is running")
+		return
+	}
+
+	if err := s.store.ClearTopology(); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.broker.Publish("topology_updated", map[string]any{
+		"device_count": 0,
+		"link_count":   0,
+	})
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cleared"})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
