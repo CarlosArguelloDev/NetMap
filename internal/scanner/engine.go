@@ -148,13 +148,25 @@ func RunScan(ctx context.Context, store *db.Store, scan model.Scan, snmpCfg mode
 		return
 	}
 
+	gatewayIP := DetectDefaultGateway()
+	if gatewayIP != "" {
+		hasGW := false
+		for _, ip := range hosts {
+			if ip == gatewayIP {
+				hasGW = true
+				break
+			}
+		}
+		if !hasGW {
+			hosts = append([]string{gatewayIP}, hosts...)
+		}
+	}
+
 	scan.TotalHosts = len(hosts)
 	_ = store.UpdateScan(scan)
 	if emit != nil {
 		emit("scan_started", scan)
 	}
-
-	gatewayIP := DetectDefaultGateway()
 
 	type aliveHost struct {
 		ip        string
@@ -248,6 +260,11 @@ func RunScan(ctx context.Context, store *db.Store, scan model.Scan, snmpCfg mode
 			}
 
 			openPorts := ProbePorts(ctx, host.ip, snmpOK)
+			httpFP := ProbeHTTPFingerprint(ctx, host.ip, openPorts)
+			if vendor == "" && httpFP.Vendor != "" {
+				vendor = httpFP.Vendor
+			}
+
 			sysDescr := ""
 			sysName := ""
 			sysObjID := ""
@@ -262,9 +279,21 @@ func RunScan(ctx context.Context, store *db.Store, scan model.Scan, snmpCfg mode
 				ifaces = snmpRes.Interfaces
 				neighbors = snmpRes.Neighbors
 				hasL2 = len(snmpRes.Neighbors) > 0 || len(snmpRes.MACTable) > 0
+			} else if httpFP.Title != "" || httpFP.Server != "" {
+				parts := make([]string, 0, 2)
+				if httpFP.Title != "" {
+					parts = append(parts, httpFP.Title)
+				}
+				if httpFP.Server != "" && httpFP.Server != httpFP.Title {
+					parts = append(parts, "HTTP "+httpFP.Server)
+				}
+				sysDescr = strings.Join(parts, " · ")
 			}
 
 			devType := InferDeviceType(host.ip, gatewayIP, vendor, hostname, sysDescr, openPorts, hasL2)
+			if (devType == model.DeviceUnknown || devType == model.DeviceServer) && httpFP.HintType != "" {
+				devType = httpFP.HintType
+			}
 			status := model.StatusOnline
 			if host.latencyMs > 150 {
 				status = model.StatusDegraded
@@ -454,7 +483,7 @@ func BuildTopologyLinks(devices []model.Device, snmpResults map[string]*SNMPResu
 		}
 	}
 
-	// 3. L3 inferred links to the default gateway or core router
+	// 3. L3 inferred links to the core gateway and per-subnet/VLAN gateways
 	var root model.Device
 	var hasRoot bool
 	if gatewayIP != "" {
@@ -478,25 +507,94 @@ func BuildTopologyLinks(devices []model.Device, snmpResults map[string]*SNMPResu
 			}
 		}
 	}
-
-	if hasRoot {
-		// Ensure switches/routers without an uplink yet attach to the root gateway first.
+	if !hasRoot && len(devices) >= 2 {
 		sorted := make([]model.Device, len(devices))
 		copy(sorted, devices)
 		sort.Slice(sorted, func(i, j int) bool {
 			return sorted[i].IP < sorted[j].IP
 		})
 		for _, d := range sorted {
-			if d.ID == root.ID {
+			if strings.HasSuffix(d.IP, ".1") || strings.HasSuffix(d.IP, ".254") {
+				root = d
+				hasRoot = true
+				break
+			}
+		}
+		if !hasRoot {
+			root = sorted[0]
+			hasRoot = true
+		}
+	}
+
+	if hasRoot {
+		coreSubnet := subnet24(root.IP)
+		sorted := make([]model.Device, len(devices))
+		copy(sorted, devices)
+		sort.Slice(sorted, func(i, j int) bool {
+			return sorted[i].IP < sorted[j].IP
+		})
+
+		// Group unlinked devices by /24 subnet to elect a local gateway for remote VLANs when present.
+		subnetGroups := make(map[string][]model.Device)
+		for _, d := range sorted {
+			if d.ID == root.ID || linkedDevices[d.ID] {
 				continue
 			}
-			if !linkedDevices[d.ID] {
-				addLink(root.ID, d.ID, "", "", model.LinkL3Inferred)
+			sn := subnet24(d.IP)
+			subnetGroups[sn] = append(subnetGroups[sn], d)
+		}
+
+		for sn, group := range subnetGroups {
+			if sn == "" || sn == coreSubnet {
+				for _, d := range group {
+					addLink(root.ID, d.ID, "", "", model.LinkL3Inferred)
+				}
+				continue
+			}
+
+			var subGW model.Device
+			var hasSubGW bool
+			for _, d := range group {
+				if strings.HasSuffix(d.IP, ".1") || strings.HasSuffix(d.IP, ".254") {
+					subGW = d
+					hasSubGW = true
+					break
+				}
+			}
+			if !hasSubGW {
+				for _, d := range group {
+					if d.DeviceType == model.DeviceRouter || d.DeviceType == model.DeviceSwitch {
+						subGW = d
+						hasSubGW = true
+						break
+					}
+				}
+			}
+
+			if hasSubGW {
+				addLink(root.ID, subGW.ID, "", "", model.LinkL3Inferred)
+				for _, d := range group {
+					if d.ID != subGW.ID {
+						addLink(subGW.ID, d.ID, "", "", model.LinkL3Inferred)
+					}
+				}
+			} else {
+				for _, d := range group {
+					addLink(root.ID, d.ID, "", "", model.LinkL3Inferred)
+				}
 			}
 		}
 	}
 
 	return links
+}
+
+func subnet24(ip string) string {
+	parsed := net.ParseIP(ip).To4()
+	if parsed == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d.%d.0/24", parsed[0], parsed[1], parsed[2])
 }
 
 func deviceIDFromIP(ip string) string {

@@ -75,8 +75,25 @@ func TestInferDeviceType(t *testing.T) {
 	if dt := InferDeviceType("192.168.1.90", "192.168.1.1", "Hikvision", "cam-01", "", []int{80}, false); dt != model.DeviceCamera {
 		t.Fatalf("expected camera, got %s", dt)
 	}
+	if dt := InferDeviceType("192.168.16.11", "192.168.0.3", "", "DS-2CD1T47G2-L20221009AAWRK67739869", "", []int{80}, false); dt != model.DeviceCamera {
+		t.Fatalf("expected Hikvision DS-2CD hostname to be camera even without MAC/OUI, got %s", dt)
+	}
+	if dt := InferDeviceType("192.168.16.12", "192.168.0.3", "", "", "", []int{80, 554}, false); dt != model.DeviceCamera {
+		t.Fatalf("expected RTSP port 554 host to be camera, got %s", dt)
+	}
 	if dt := InferDeviceType("192.168.1.2", "192.168.1.1", "Cisco", "sw-01", "Cisco IOS", []int{22, 161}, true); dt != model.DeviceSwitch {
 		t.Fatalf("expected switch, got %s", dt)
+	}
+}
+
+func TestMatchHTTPBanner(t *testing.T) {
+	fp := MatchHTTPBanner("App-webs/", "", "Login")
+	if fp.Vendor != "Hikvision" || fp.HintType != model.DeviceCamera {
+		t.Fatalf("expected Hikvision camera from App-webs, got %+v", fp)
+	}
+	fp2 := MatchHTTPBanner("lighttpd", "", "Pi-hole Admin Console")
+	if fp2.Vendor != "Raspberry Pi" || fp2.HintType != model.DeviceServer {
+		t.Fatalf("expected Raspberry Pi server from Pi-hole title, got %+v", fp2)
 	}
 }
 
@@ -123,5 +140,32 @@ func TestBuildTopologyLinks(t *testing.T) {
 	}
 	if !hasLLDP || !hasMAC || !hasL3 {
 		t.Fatalf("expected lldp=%v mac=%v l3=%v in %+v", hasLLDP, hasMAC, hasL3, links)
+	}
+}
+
+func TestBuildTopologyLinksMultiVLAN(t *testing.T) {
+	coreGW := model.Device{ID: "dev-gw", IP: "192.168.0.3", DeviceType: model.DeviceRouter}
+	vlan16Router := model.Device{ID: "dev-16-1", IP: "192.168.16.1", DeviceType: model.DeviceRouter}
+	vlan16Cam := model.Device{ID: "dev-16-11", IP: "192.168.16.11", DeviceType: model.DeviceCamera}
+	vlan20Host := model.Device{ID: "dev-20-50", IP: "192.168.20.50", DeviceType: model.DeviceServer}
+
+	links := BuildTopologyLinks([]model.Device{coreGW, vlan16Router, vlan16Cam, vlan20Host}, nil, "192.168.0.3")
+	if len(links) != 3 {
+		t.Fatalf("expected 3 multi-VLAN L3 links, got %d: %+v", len(links), links)
+	}
+	var linkedCamToV16GW, linkedV16ToCore, linkedV20ToCore bool
+	for _, l := range links {
+		if l.SourceID == "dev-16-1" && l.TargetID == "dev-16-11" {
+			linkedCamToV16GW = true
+		}
+		if l.SourceID == "dev-gw" && l.TargetID == "dev-16-1" {
+			linkedV16ToCore = true
+		}
+		if l.SourceID == "dev-gw" && l.TargetID == "dev-20-50" {
+			linkedV20ToCore = true
+		}
+	}
+	if !linkedCamToV16GW || !linkedV16ToCore || !linkedV20ToCore {
+		t.Fatalf("unexpected multi-VLAN topology links: %+v", links)
 	}
 }
